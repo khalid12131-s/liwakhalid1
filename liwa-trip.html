@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سفرة ليوا – الحسابات</title>
+<style>
+:root{--sand:#efe0c0;--paper:#fbf4e2;--ink:#2d2418;--dune:#c9a45c;--oasis:#1f5f5b;--ok:#2f7d4a;--warn:#a8741a;--bad:#a8372e;--line:#dcc79a}
+*{box-sizing:border-box}
+body{margin:0;display:flex;min-height:100vh;background:var(--sand);color:var(--ink);font:15px/1.6 Tahoma,"Segoe UI","Noto Naskh Arabic",sans-serif}
+nav{width:220px;flex:none;background:var(--ink);color:var(--sand);padding:18px 12px;position:sticky;top:0;height:100vh}
+nav h1{font-size:20px;margin:0 8px 2px}nav small{display:block;margin:0 8px 16px;opacity:.7}
+nav button{display:block;width:100%;text-align:right;background:none;border:0;color:inherit;padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer}
+nav button.on,nav button:hover{background:var(--oasis)}
+main{flex:1;padding:22px;min-width:0}
+h2{margin:0 0 14px;font-size:22px}h3{margin:18px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card b{display:block;font-size:21px;margin-top:4px}.card span{font-size:13px;opacity:.75}
+.tw{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:480px}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line)}th{background:#f1e2bd;font-size:13px}
+.btn{background:var(--oasis);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;margin:2px}
+.btn.g{background:#e6d3a6;color:var(--ink)}.btn.d{background:var(--bad)}.btn.s{padding:3px 9px;font-size:13px}
+.tag{padding:2px 9px;border-radius:99px;font-size:12px;color:#fff;white-space:nowrap}
+.tag.ok{background:var(--ok)}.tag.warn{background:var(--warn)}.tag.bad{background:var(--bad)}.tag.info{background:#3a5a9a}
+.bar{height:12px;background:#e6d3a6;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--oasis)}
+.note{background:#f7e6b4;border:1px solid var(--dune);border-radius:8px;padding:9px 12px;margin:10px 0;font-size:14px}
+.link{color:var(--oasis);font-weight:700;cursor:pointer;text-decoration:underline}
+#m,#q{display:none;position:fixed;inset:0;background:#0007;align-items:center;justify-content:center;padding:14px;z-index:9}#m.on,#q.on{display:flex}#q{z-index:99}#t{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;z-index:100;display:none}
+.box{background:var(--paper);border-radius:12px;padding:18px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
+.box label{display:block;margin:8px 0;font-size:14px}.box input,.box select,.box textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+@media(max-width:760px){body{display:block}nav{width:auto;height:auto;position:static;display:flex;flex-wrap:wrap;gap:2px;padding:10px}nav h1,nav small{width:100%}nav button{width:auto;padding:7px 10px}main{padding:12px}}
+@media print{nav,.btn,#m{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div id="m"></div><div id="q"></div><div id="t"></div>
+<script>
+const KEY='liwa-trip-v1',$=s=>document.querySelector(s);
+const r=x=>Math.round((+x||0)*100)/100,today=()=>new Date().toISOString().slice(0,10);
+const fmt=n=>'<bdi>'+r(n).toLocaleString('en-US',{maximumFractionDigits:2})+' AED</bdi>';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const CATS=['البترول','الأكل','المخيم','المشتريات','أخرى'];
+const def=()=>({budget:2500,camp:1000,famName:'عائلة حبيب',familyDue:840,
+ people:[{id:'p1',name:'حمد صالح',due:1040,fam:0},{id:'p2',name:'عبدالله مسعود',due:1040,fam:0},{id:'pf',name:'عائلة حبيب',due:840,fam:0}],
+ pays:[],
+ exps:[{id:'e1',name:'أغراض الجمعية',amt:493,by:'p2',date:today(),cat:'المشتريات',note:''},{id:'e2',name:'مصاريف إضافية',amt:65.15,by:'p1',date:today(),cat:'أخرى',note:''}],
+ dep:{amt:200,by:'',paid:{p1:200,p2:200},refunds:{p1:{st:'pend',amt:0},p2:{st:'excl',amt:0},pf:{st:'excl',amt:0}}}});
+let S=load(),view='dash',sel=null;
+function mig(s){(s.pays||[]).forEach(x=>s.exps.push({id:x.id,name:'دفعة'+(x.note?' – '+x.note:''),amt:x.amt,by:x.pid,date:x.date,cat:'أخرى',note:''}));s.pays=[];s.people.forEach(p=>{if((p.id=='p1'||p.id=='p2')&&p.due==1024)p.due=1040});return s}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.people){mig(s);if(!s.dep.paid){s.dep.paid={};s.people.forEach(p=>{if(!p.fam&&(p.id=='p1'||p.id=='p2'))s.dep.paid[p.id]=s.dep.amt||200})}if(!s.mv2){s.mv2=1;['p3','p4','p5'].forEach(i=>{const q=s.people.find(p=>p.id==i);if(q){q.due=200;if(!(s.dep.paid[i]>0))s.dep.paid[i]=200}})}if(!s.mv3){s.mv3=1;s.familyDue=840;s.famName=s.famName||'عائلة حبيب';s.people.forEach(p=>{if(['p3','p4','p5'].includes(p.id))p.fam=1})}if(!s.mv4){s.mv4=1;const fd=s.familyDue||840;if(!s.people.some(p=>p.id=='pf'))s.people.push({id:'pf',name:s.famName||'عائلة حبيب',due:fd,fam:0});['p3','p4','p5'].forEach(i=>{s.exps.forEach(e=>{if(e.by==i)e.by='pf'});s.people=s.people.filter(p=>p.id!=i);delete s.dep.paid[i];delete s.dep.refunds[i]});s.dep.refunds.pf=s.dep.refunds.pf||{st:'excl',amt:0}}return s}}catch(e){}return def()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}
+const P=id=>S.people.find(p=>p.id==id);const pn=id=>P(id)?P(id).name:'غير محدد';
+
+const depNet=i=>Math.max(0,((S.dep.paid||{})[i]||0)-(S.dep.refunds?.[i]?.st=='done'?S.dep.refunds[i].amt:0));
+function calc(){
+ const A=[];
+ const mk=(key,name,due,ids)=>{
+  const paid=r(ids.reduce((a,i)=>a+depNet(i)+(((P(i)||{}).pd)||0),0));
+  const spent=r(S.exps.filter(x=>ids.includes(x.by)).reduce((a,x)=>a+x.amt,0));
+  const c=r(paid+spent),rem=r(Math.max(0,due-c)),over=r(Math.max(0,c-due)),net=r(c-due);
+  const st0=c<=0?(due>0?['لم يدفع','bad']:['مكتمل الدفع','ok']):c<due-.005?['دفع جزءاً','warn']:c>due+.005?['دفع مبلغاً زائداً','info']:['مكتمل الدفع','ok'];
+  const OV={none:['لم يدفع','bad'],part:['دفع جزءاً','warn'],done:['مكتمل الدفع','ok'],over:['دفع مبلغاً زائداً','info']};const st=OV[(P(key)||{}).so]||st0;
+  return{key,name,due,ids,paid,spent,rem,over,net,st,back:over,c,owe:r(Math.max(0,-net))};
+ };
+ S.people.filter(p=>!p.fam).forEach(p=>A.push(mk(p.id,p.name,p.due,[p.id])));
+ const fm=S.people.filter(p=>p.fam),M=fm.map(p=>mk(p.id,p.name,p.due,[p.id]));if(fm.length)A.push(mk('fam',S.famName||'عائلة حبيب',S.familyDue,fm.map(p=>p.id)));
+ 
+ const sum=f=>r(A.reduce((a,x)=>a+f(x),0));
+ const T={due:sum(x=>x.due),paid:sum(x=>x.c),rem:sum(x=>x.rem),exp:r(S.exps.reduce((a,x)=>a+x.amt,0))};
+ T.left=r(S.budget-T.exp);T.cash=r(T.paid-T.exp);
+ T.done=A.filter(x=>x.rem<=.005&&x.due>0).length;T.notdone=A.length-T.done;
+ // settlement
+ const cr=A.filter(x=>x.net>.005).map(x=>({n:x.name,v:x.net})),db=A.filter(x=>x.net<-.005).map(x=>({n:x.name,v:-x.net}));
+ const tr=[];let i=0,j=0;
+ while(i<db.length&&j<cr.length){const m=r(Math.min(db[i].v,cr[j].v));tr.push({from:db[i].n,to:cr[j].n,v:m});db[i].v=r(db[i].v-m);cr[j].v=r(cr[j].v-m);if(db[i].v<=.005)i++;if(cr[j].v<=.005)j++}
+ return{A,T,tr,M};
+}
+
+/* ---------- UI helpers ---------- */
+const tbl=(h,rows)=>`<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.length?rows.map(c=>`<tr>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${h.length}">لا توجد بيانات بعد.</td></tr>`}</table></div>`;
+const tag=s=>`<span class="tag ${s[1]}">${s[0]}</span>`;
+const card=(l,v)=>`<div class="card"><span>${l}</span><b>${v}</b></div>`;
+function modal(title,fields,onok){
+ const m=$('#m');
+ m.innerHTML=`<div class="box"><h3 style="margin-top:0">${title}</h3>${fields.map(f=>`<label>${f.l}${f.o?`<select data-k="${f.k}">${f.o.map(o=>`<option value="${esc(o[0])}" ${o[0]==f.v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:f.t=='area'?`<textarea rows="8" data-k="${f.k}">${esc(f.v)}</textarea>`:`<input data-k="${f.k}" type="${f.t||'text'}" step="any" value="${esc(f.v??'')}">`}</label>`).join('')}<div><button class="btn" id="ok">حفظ</button><button class="btn g" id="no">إلغاء</button></div></div>`;
+ m.classList.add('on');$('#no').onclick=close;
+ $('#ok').onclick=()=>{const v={};m.querySelectorAll('[data-k]').forEach(e=>v[e.dataset.k]=e.value);if(onok(v)!==false)close()};
+}
+function close(){$('#m').classList.remove('on')}
+const peopleOpts=()=>S.people.map(p=>[p.id,p.name]);
+const num=v=>{const n=parseFloat(v);return isNaN(n)?null:r(n)};
+
+function say(msg){const t=$('#t');t.textContent=msg;t.style.display='block';clearTimeout(say.h);say.h=setTimeout(()=>t.style.display='none',3500)}
+window.alert=say;
+function ask(msg,fn){const q=$('#q');q.innerHTML=`<div class="box"><p>${esc(msg)}</p><button class="btn d" id="qy">نعم</button><button class="btn g" id="qn">إلغاء</button></div>`;q.classList.add('on');$('#qn').onclick=()=>q.classList.remove('on');$('#qy').onclick=()=>{q.classList.remove('on');fn()}}
+/* ---------- actions ---------- */
+function payForm(id){
+ const x=S.pays.find(p=>p.id==id)||{pid:S.people[0]?.id,amt:'',date:today(),note:''};
+ modal(id?'تعديل دفعة':'تسجيل دفعة',[{k:'pid',l:'الدافع',o:peopleOpts(),v:x.pid},{k:'amt',l:'المبلغ (AED)',t:'number',v:x.amt},{k:'date',l:'التاريخ',t:'date',v:x.date},{k:'note',l:'ملاحظة',v:x.note}],v=>{
+  const a=num(v.amt);if(!a||a<=0){alert('أدخل مبلغاً صحيحاً أكبر من صفر');return false}
+  const o={id:id||uid(),pid:v.pid,amt:a,date:v.date,note:v.note};
+  id?S.pays[S.pays.findIndex(p=>p.id==id)]=o:S.pays.push(o);save()});
+}
+function delPay(id){ask('هل أنت متأكد من حذف هذه الدفعة؟',()=>{S.pays=S.pays.filter(p=>p.id!=id);save()})}
+function expForm(id){
+ const x=S.exps.find(p=>p.id==id)||{name:'',amt:'',by:S.people[0]?.id,date:today(),cat:CATS[0],note:''};
+ const cats=[...new Set([...CATS,x.cat])].map(c=>[c,c]);
+ modal(id?'تعديل مصروف':'إضافة مصروف',[{k:'name',l:'اسم المصروف',v:x.name},{k:'amt',l:'القيمة (AED)',t:'number',v:x.amt},{k:'by',l:'الدافع',o:peopleOpts(),v:x.by},{k:'date',l:'التاريخ',t:'date',v:x.date},{k:'cat',l:'التصنيف',o:cats,v:x.cat},{k:'note',l:'ملاحظات',v:x.note}],v=>{
+  const a=num(v.amt);if(!v.name.trim()||!a||a<=0){alert('أدخل اسم المصروف وقيمة صحيحة');return false}
+  const o={id:id||uid(),name:v.name.trim(),amt:a,by:v.by,date:v.date,cat:v.cat,note:v.note};
+  id?S.exps[S.exps.findIndex(p=>p.id==id)]=o:S.exps.push(o);save()});
+}
+function delExp(id){ask('هل أنت متأكد من حذف هذا المصروف؟',()=>{S.exps=S.exps.filter(p=>p.id!=id);save()})}
+function personForm(id){
+ const x=P(id)||{name:'',due:0,pd:0,so:''};
+ modal(id?'تعديل شخص':'إضافة شخص',[{k:'name',l:'الاسم',v:x.name},{k:'due',l:'المبلغ المطلوب (AED)',t:'number',v:x.due},{k:'dp',l:'العربون المدفوع (AED)',t:'number',v:(S.dep.paid||{})[id]||0},{k:'pd',l:'دفعات أخرى مدفوعة (AED)',t:'number',v:x.pd||0},{k:'so',l:'الحالة',o:[['','تلقائي حسب المبالغ'],['none','لم يدفع'],['part','دفع جزءاً'],['done','مكتمل الدفع'],['over','دفع مبلغاً زائداً']],v:x.so||''}],v=>{
+  const d=num(v.due);if(!v.name.trim()||d===null||d<0){alert('أدخل الاسم ومبلغاً صحيحاً');return false}
+  const o={id:id||uid(),name:v.name.trim(),due:d,fam:0,pd:num(v.pd)||0,so:v.so};
+  S.dep.paid=S.dep.paid||{};S.dep.paid[o.id]=num(v.dp)||0;
+  if(id)S.people[S.people.findIndex(p=>p.id==id)]=o;else{S.people.push(o);S.dep.refunds[o.id]={st:'pend',amt:0}}save()});
+}
+function delPerson(id){
+ if(S.pays.some(p=>p.pid==id)||S.exps.some(p=>p.by==id)){alert('لهذا الشخص دفعات أو مصاريف مسجلة. احذفها أو عدّلها أولاً.');return}
+ ask('هل أنت متأكد من حذف هذا الشخص؟',()=>{S.people=S.people.filter(p=>p.id!=id);delete S.dep.refunds[id];sel=null;save()})
+}
+function refForm(id){
+ const x=S.dep.refunds[id]||{st:'pend',amt:0};
+ modal('العربون – '+pn(id),[{k:'dp',l:'العربون المدفوع (AED)',t:'number',v:(S.dep.paid||{})[id]||0},{k:'st',l:'حالة الاسترجاع',o:[['excl','مستثنى من الاسترجاع'],['pend','لم يُسترجع بعد'],['done','تم الاسترجاع']],v:x.st},{k:'amt',l:'المبلغ المسترجع (AED)',t:'number',v:x.amt}],v=>{S.dep.paid=S.dep.paid||{};S.dep.paid[id]=num(v.dp)||0;S.dep.refunds[id]={st:v.st,amt:num(v.amt)||0};save()});
+}
+function depForm(){
+ modal('العربون الافتراضي',[{k:'amt',l:'قيمة العربون للشخص (AED)',t:'number',v:S.dep.amt}],v=>{S.dep.amt=num(v.amt)||0;save()});
+}
+function setForm(){
+ modal('إعدادات الرحلة',[{k:'budget',l:'إجمالي الميزانية (AED)',t:'number',v:S.budget},{k:'camp',l:'سعر المخيم (AED)',t:'number',v:S.camp},{k:'rs',l:'الاحتياط (AED)',t:'number',v:S.reserve||0}],v=>{
+  S.budget=num(v.budget)||0;S.camp=num(v.camp)||0;S.reserve=num(v.rs)||0;save()});
+}
+function exportJSON(){modal('نسخة احتياطية (JSON)',[{k:'t',l:'انسخ النص واحفظه، أو الصق نسخة سابقة ثم اضغط حفظ لاستيرادها',t:'area',v:JSON.stringify(S)}],v=>{
+ try{const s=JSON.parse(v.t);if(!s.people||!s.pays||!s.exps)throw 0;S=mig(s);save()}catch(e){alert('نص النسخة الاحتياطية غير صالح');return false}})}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function saveFile(){dl('liwa-backup.json',JSON.stringify(S,null,1),'application/json')}
+function importFile(e){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const s=JSON.parse(rd.result);if(!s.people||!s.pays||!s.exps)throw 0;ask('سيتم استبدال كل البيانات الحالية. متابعة؟',()=>{S=mig(s);save()})}catch(x){alert('ملف غير صالح')}};rd.readAsText(f)}
+function csv(){
+ const {A}=calc(),q=x=>'"'+String(x).replace(/"/g,'""')+'"',rows=[['الحساب','المطلوب','المدفوع','المتبقي','مصاريف مدفوعة','يستحق استرجاعه','الحالة']];
+ A.forEach(a=>rows.push([a.name,a.due,a.paid,a.rem,a.spent,a.back,a.st[0]]));
+ 
+ rows.push([],['المصاريف'],['المصروف','القيمة','الدافع','التاريخ','التصنيف','ملاحظات']);S.exps.forEach(p=>rows.push([p.name,p.amt,pn(p.by),p.date,p.cat,p.note]));
+ dl('liwa-accounts.csv','\ufeff'+rows.map(x=>x.map(q).join(',')).join('\n'),'text/csv');
+}
+function reset(){ask('سيتم حذف كل البيانات والعودة للبيانات الأولية. متابعة؟',()=>{S=def();sel=null;save()})}
+const go=v=>{view=v;sel=null;render()};
+
+/* ---------- views ---------- */
+const NAV=[['dash','لوحة التحكم'],['people','حسابات الأشخاص'],['exps','المصاريف (الدفعات)'],['dep','العربون'],['settle','التسوية المالية'],['data','الإعدادات والتصدير']];
+function bars(items,max){return items.map(([l,v,t])=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(l)}</span><span>${t}</span></div><div class="bar"><i style="width:${max>0?Math.min(100,v/max*100):0}%"></i></div></div>`).join('')}
+function vDash(){
+ const {A,T}=calc(),cat={};S.exps.forEach(e=>cat[e.cat]=r((cat[e.cat]||0)+e.amt));
+ const cm=Math.max(1,...Object.values(cat));
+ return `<h2>لوحة التحكم – سفرة ليوا</h2>
+ <div class="grid">${card('إجمالي الميزانية',fmt(S.budget))}${card('المبالغ التي تم جمعها',fmt(T.paid))}${card('المصاريف المدفوعة',fmt(T.exp))}${card('المتبقي في الميزانية',fmt(Math.max(0,T.left)))}${card('الاحتياط المتبقي',fmt((S.reserve||0)-Math.max(0,-T.left)))}${card('إجمالي المبالغ المستحقة',fmt(T.due))}${card('المتبقي تحصيله',fmt(T.rem))}${card('أكملوا الدفع',T.done)}${card('لم يكملوا الدفع',T.notdone)}</div>
+ ${T.left<0?`<div class="note">المصاريف تجاوزت الميزانية بمقدار ${fmt(-T.left)} ويُسحب الناقص من الاحتياط.</div>`:''}${T.due>S.budget?`<div class="note">إجمالي المستحق (${fmt(T.due)}) أكبر من الميزانية (${fmt(S.budget)}). يمكنك تعديل المبالغ من صفحة حسابات الأشخاص.</div>`:''}
+ <h3>المدفوع مقابل المطلوب</h3><div class="card">${bars(A.map(a=>[a.name,a.c,fmt(a.c)+' من '+fmt(a.due)]).map((x,i)=>[x[0],A[i].due>0?A[i].c/A[i].due*100:0,x[2]]),100)}</div>
+ <h3>المصاريف حسب التصنيف</h3><div class="card">${bars(Object.entries(cat).map(([k,v])=>[k,v,fmt(v)]),cm)||'لا توجد مصاريف'}</div>
+ <h3>ملخص الحسابات</h3>${tbl(['الحساب','المتبقي عليه','يستحق استرجاعه','الحالة'],A.map(a=>[esc(a.name),fmt(a.rem),fmt(a.back),tag(a.st)]))}`;
+}
+function vPeople(){
+ const {A,M}=calc();
+ let h=`<h2>حسابات الأشخاص</h2><button class="btn" onclick="personForm()">+ إضافة شخص</button>`+tbl(['الحساب','المطلوب','المدفوع (عربون وغيره)','ما دفعه (مصاريف)','المتبقي','الحالة'],A.map(a=>[`<span class="link" onclick="sel='${a.key}';render()">${esc(a.name)}</span>`,fmt(a.due),fmt(a.paid),fmt(a.spent),fmt(a.rem),tag(a.st)]));
+ h+=M.length?`<h3>أفراد ${esc(S.famName)}</h3>`+tbl(['الفرد','المطلوب','المدفوع (عربون وغيره)','ما دفعه (مصاريف)','المتبقي','الحالة'],M.map(m=>[`<span class="link" onclick="sel='${m.key}';render()">${esc(m.name)}</span>`,fmt(m.due),fmt(m.paid),fmt(m.spent),fmt(m.rem),tag(m.st)]))+`<div class="note">حساب ${esc(S.famName)} هو بند مستقل (${fmt(S.familyDue)}) ويُحتسب مرة واحدة، وأفراده للتوضيح وتُخصم مدفوعاتهم منه.</div>`:'';const a=A.concat(M).find(x=>x.key==sel);if(!a)return h+`<p>اضغط على اسم أي حساب لعرض تفاصيله.</p>`;
+ const logs=[...a.ids.filter(i=>(S.dep.paid||{})[i]).map(i=>['—','عربون'+(a.ids.length>1?' – '+esc(pn(i)):''),fmt(S.dep.paid[i]),'<button class="btn s g" onclick="go(\'dep\')">تعديل</button>']),
+  ...S.exps.filter(p=>a.ids.includes(p.by)).map(p=>[p.date,'مصروف: '+esc(p.name),fmt(p.amt),`<button class="btn s g" onclick="expForm('${p.id}')">تعديل</button><button class="btn s d" onclick="delExp('${p.id}')">حذف</button>`])].sort((x,y)=>x[0]<y[0]?1:-1);
+ h+=`<h3>تفاصيل: ${esc(a.name)} ${tag(a.st)}</h3><div class="grid">${card('المبلغ المطلوب',fmt(a.due))}${card('المدفوع (عربون وغيره)',fmt(a.paid))}${card('ما دفعه من مصاريف',fmt(a.spent))}${card('المبلغ المخصوم (عربون + مصاريف)',fmt(a.c))}${card('المتبقي عليه',fmt(a.rem))}${card('يستحق استرجاعه',fmt(a.back))}</div>`;
+ h+=a.key=='fam'?`<button class="btn g" onclick="setForm()">تعديل بند العائلة</button>`:`<button class="btn g" onclick="personForm('${a.key}')">تعديل الشخص</button><button class="btn d" onclick="delPerson('${a.key}')">حذف الشخص</button>`;
+ return h+`<h3>السجل</h3>`+tbl(['التاريخ','النوع','المبلغ',''],logs);
+}
+function vPays(){
+ return `<h2>الدفعات</h2><button class="btn" onclick="payForm()">+ تسجيل دفعة</button>`+tbl(['التاريخ','الدافع','المبلغ','ملاحظة',''],[...S.pays].sort((a,b)=>a.date<b.date?1:-1).map(p=>[p.date,esc(pn(p.pid)),fmt(p.amt),esc(p.note),`<button class="btn s g" onclick="payForm('${p.id}')">تعديل</button><button class="btn s d" onclick="delPay('${p.id}')">حذف</button>`]));
+}
+function vExps(){
+ return `<h2>المصاريف</h2><button class="btn" onclick="expForm()">+ إضافة مصروف</button>`+tbl(['التاريخ','المصروف','التصنيف','الدافع','القيمة','ملاحظات',''],[...S.exps].sort((a,b)=>a.date<b.date?1:-1).map(p=>[p.date,esc(p.name),esc(p.cat),esc(pn(p.by)),fmt(p.amt),esc(p.note),`<button class="btn s g" onclick="expForm('${p.id}')">تعديل</button><button class="btn s d" onclick="delExp('${p.id}')">حذف</button>`]))+`<p>إجمالي المصاريف: <b>${fmt(calc().T.exp)}</b></p>`;
+}
+function vDep(){
+ const d=S.dep,dp=d.paid||{},tot=r(S.people.reduce((a,p)=>a+(dp[p.id]||0),0)),rf=r(S.people.reduce((a,p)=>a+(d.refunds[p.id]?.st=='done'?d.refunds[p.id].amt:0),0));
+ const L={excl:['مستثنى','info'],pend:['لم يُسترجع','warn'],done:['تم الاسترجاع','ok']};
+ return `<h2>العربون</h2><div class="grid">${card('إجمالي العربون المدفوع',fmt(tot))}${card('المبلغ المسترجع',fmt(rf))}${card('غير المسترجع',fmt(tot-rf))}${card('العربون للشخص',fmt(d.amt))}</div><p>العربون المدفوع يُخصم من المطلوب على كل شخص، والمسترجع يُعاد إليه.</p><button class="btn g" onclick="depForm()">تعديل قيمة العربون</button>`+tbl(['الشخص','دفع العربون','الحالة','المسترجع',''],S.people.map(p=>{const x=d.refunds[p.id]||{st:'pend',amt:0};return[esc(p.name),fmt(dp[p.id]||0),tag(L[x.st]),fmt(x.amt),`<button class="btn s g" onclick="refForm('${p.id}')">تعديل</button>`]}));
+}
+function vSettle(){
+ const {A,tr}=calc();
+ return `<h2>التسوية المالية</h2><p>الرصيد = ما دفعه + مصاريف دفعها − المطلوب منه. الموجب يستحق استرجاعاً والسالب عليه دفع الفرق.</p>`+tbl(['الحساب','الرصيد','الوضع'],A.map(a=>[esc(a.name),fmt(a.net),a.net>.005?tag(['يستحق استرجاع '+r(a.net)+' AED','ok']):a.net<-.005?tag(['عليه دفع '+r(-a.net)+' AED','bad']):tag(['مسوّى','info'])]))+`<h3>التحويلات المقترحة</h3>`+(tr.length?tbl(['من','إلى','المبلغ'],tr.map(t=>[esc(t.from),esc(t.to),fmt(t.v)])):'<div class="note">لا توجد تحويلات مطلوبة حالياً.</div>');
+}
+function vData(){
+ return `<h2>الإعدادات والتصدير</h2><div class="grid">${card('الميزانية',fmt(S.budget))}${card('سعر المخيم',fmt(S.camp))}${card('الاحتياط',fmt(S.reserve||0))}</div><p><button class="btn" onclick="setForm()">تعديل الإعدادات</button></p>
+ <h3>النسخ والتصدير</h3><button class="btn" onclick="csv()">تصدير Excel (CSV)</button><button class="btn" onclick="window.print()">تصدير PDF (طباعة)</button><button class="btn g" onclick="saveFile()">حفظ نسخة احتياطية</button><button class="btn g" onclick="$('#imp').click()">استيراد نسخة</button><button class="btn g" onclick="exportJSON()">نسخ/لصق JSON</button><button class="btn d" onclick="reset()">إعادة ضبط</button><input id="imp" type="file" accept=".json" hidden onchange="importFile(event)">`;
+}
+function render(){
+ $('#nav').innerHTML=`<h1>سفرة ليوا</h1><small>${S.people.length} أشخاص</small>`+NAV.map(n=>`<button class="${view==n[0]?'on':''}" onclick="go('${n[0]}')">${n[1]}</button>`).join('');
+ $('#main').innerHTML=({dash:vDash,people:vPeople,exps:vExps,dep:vDep,settle:vSettle,data:vData})[view]();
+}
+render();
+</script>
+</body>
+</html>
